@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CleanCopy — Text & Unicode Sanitizer</title>
+    <meta name="description" content="Instantly fix smart quotes, hidden Unicode, and dirty formatting from PDFs, Word docs, and web pages. 100% client-side, zero uploads.">
+    <link rel="canonical" href="https://cleancopy.dev">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        textarea:focus { outline: none; }
+        .rule-toggle { transition: all 0.15s ease; }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans min-h-screen flex flex-col selection:bg-emerald-500 selection:text-zinc-950">
+
+    <!-- Header -->
+    <header class="border-b border-zinc-800/80 bg-zinc-900/40 backdrop-blur-sm px-6 py-4 sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="h-3 w-3 rounded-full bg-emerald-500 animate-pulse"></div>
+                <h1 class="text-lg font-mono tracking-wider text-zinc-200">CLEANCOPY</h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span id="diffBadge" class="hidden text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">
+                    0 changes
+                </span>
+                <span class="text-xs font-mono text-zinc-600">v1.0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 flex flex-col space-y-4">
+
+        <!-- Description -->
+        <div class="space-y-1">
+            <h2 class="text-lg font-medium text-zinc-200">Sanitize Raw Text</h2>
+            <p class="text-sm text-zinc-500">Paste text from PDFs, Word, web pages, or email. Clean output updates in real time.</p>
+        </div>
+
+        <!-- Editor Panes -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-h-[400px]">
+            <!-- Input -->
+            <div class="flex flex-col bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden focus-within:border-zinc-700 transition">
+                <div class="bg-zinc-900/80 px-4 py-2 border-b border-zinc-800 flex justify-between items-center shrink-0">
+                    <span class="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Raw Input</span>
+                    <button id="clearBtn" class="text-[10px] text-zinc-600 hover:text-zinc-300 font-mono transition cursor-pointer">CLEAR</button>
+                </div>
+                <textarea id="inputText"
+                    placeholder="Paste your messy text here...&#10;&#10;Smart quotes, hidden spaces, PDF artifacts — paste it all."
+                    class="w-full flex-1 p-4 bg-transparent resize-none text-zinc-300 text-sm leading-relaxed placeholder-zinc-700 font-mono"
+                    spellcheck="false"></textarea>
+            </div>
+
+            <!-- Output -->
+            <div class="flex flex-col bg-zinc-900/30 border border-zinc-800/50 rounded-xl overflow-hidden">
+                <div class="bg-zinc-900/50 px-4 py-2 border-b border-zinc-800/50 flex justify-between items-center shrink-0">
+                    <span class="text-[10px] font-mono uppercase tracking-widest text-emerald-500 font-semibold">Clean Output</span>
+                    <div class="flex items-center space-x-3">
+                        <span id="charCount" class="text-[10px] font-mono text-zinc-600">0 chars</span>
+                        <button id="copyBtn" class="text-[10px] bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 px-2.5 py-1 rounded font-mono transition cursor-pointer">
+                            COPY
+                        </button>
+                    </div>
+                </div>
+                <textarea id="outputText" readonly
+                    placeholder="Clean text appears here automatically..."
+                    class="w-full flex-1 p-4 bg-transparent resize-none text-emerald-300/80 text-sm leading-relaxed placeholder-zinc-700 cursor-default font-mono"
+                    spellcheck="false"></textarea>
+            </div>
+        </div>
+
+        <!-- Rules Panel -->
+        <div class="bg-zinc-900/60 border border-zinc-800/60 p-4 rounded-xl">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-[10px] font-mono uppercase text-zinc-500 tracking-widest">Sanitization Rules</span>
+                <button id="resetRules" class="text-[10px] font-mono text-zinc-600 hover:text-zinc-400 cursor-pointer transition">RESET DEFAULTS</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-sm">
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="fixQuotes" checked class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Smart Quotes → Straight</span>
+                        <span class="block text-[10px] text-zinc-600">&ldquo;&rdquo; &lsquo;&rsquo; → "" ''</span>
+                    </div>
+                </label>
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="fixDashes" checked class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Normalize Dashes</span>
+                        <span class="block text-[10px] text-zinc-600">En-dash → hyphen, keep em-dash</span>
+                    </div>
+                </label>
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="stripInvisible" checked class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Strip Invisible Unicode</span>
+                        <span class="block text-[10px] text-zinc-600">Zero-width spaces, BOM, soft hyphens</span>
+                    </div>
+                </label>
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="normalizeSpaces" checked class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Normalize Spaces</span>
+                        <span class="block text-[10px] text-zinc-600">Non-breaking, thin, em spaces → regular</span>
+                    </div>
+                </label>
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="collapseWhitespace" checked class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Collapse Whitespace</span>
+                        <span class="block text-[10px] text-zinc-600">Trim lines, max 2 consecutive newlines</span>
+                    </div>
+                </label>
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="fixLineEndings" checked class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Fix Line Endings</span>
+                        <span class="block text-[10px] text-zinc-600">Windows \r\n → Unix \n</span>
+                    </div>
+                </label>
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="stripHtml" class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Strip HTML Tags</span>
+                        <span class="block text-[10px] text-zinc-600">Remove &lt;span&gt;, &lt;div&gt;, &lt;p&gt; etc.</span>
+                    </div>
+                </label>
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="removeTabs" class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Tabs → Spaces</span>
+                        <span class="block text-[10px] text-zinc-600">Convert tab characters to 4 spaces</span>
+                    </div>
+                </label>
+
+                <label class="rule-toggle flex items-start space-x-2.5 cursor-pointer text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800/30">
+                    <input type="checkbox" id="trimAll" class="mt-0.5 accent-emerald-500">
+                    <div>
+                        <span class="block text-xs font-medium text-zinc-300">Trim Start/End</span>
+                        <span class="block text-[10px] text-zinc-600">Strip whitespace from beginning and end</span>
+                    </div>
+                </label>
+
+            </div>
+        </div>
+
+        <!-- Cross-sell -->
+        <div class="text-center py-2">
+            <p class="text-[11px] text-zinc-600">
+                Like CleanCopy? Try <a href="https://github.com/opera10r/CodePacker" class="text-emerald-600 hover:text-emerald-400 transition">CodePacker</a> — right-click any project folder to pack your codebase for LLM context.
+            </p>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-zinc-900/60 py-3 px-6 text-center">
+        <p class="text-[10px] text-zinc-700 font-mono">
+            No data leaves your browser. Processed locally in real time.
+            <span class="mx-2">&middot;</span>
+            Built by <a href="https://ravensgate.media" class="text-zinc-500 hover:text-zinc-400 transition">Raven's Gate</a>
+        </p>
+    </footer>
+
+    <!-- Engine -->
+    <script>
+    (function() {
+        'use strict';
+
+        const $ = id => document.getElementById(id);
+        const inputEl = $('inputText');
+        const outputEl = $('outputText');
+        const charCountEl = $('charCount');
+        const diffBadgeEl = $('diffBadge');
+        const copyBtn = $('copyBtn');
+        const clearBtn = $('clearBtn');
+        const resetBtn = $('resetRules');
+
+        // Rule checkboxes
+        const rules = {
+            fixQuotes: $('fixQuotes'),
+            fixDashes: $('fixDashes'),
+            stripInvisible: $('stripInvisible'),
+            normalizeSpaces: $('normalizeSpaces'),
+            collapseWhitespace: $('collapseWhitespace'),
+            fixLineEndings: $('fixLineEndings'),
+            stripHtml: $('stripHtml'),
+            removeTabs: $('removeTabs'),
+            trimAll: $('trimAll'),
+        };
+
+        // Default states
+        const defaults = {
+            fixQuotes: true,
+            fixDashes: true,
+            stripInvisible: true,
+            normalizeSpaces: true,
+            collapseWhitespace: true,
+            fixLineEndings: true,
+            stripHtml: false,
+            removeTabs: false,
+            trimAll: false,
+        };
+
+        // ---- SANITIZATION ENGINE ----
+
+        function sanitize(text) {
+            if (!text) return '';
+
+            let result = text;
+
+            // 1. Strip HTML tags
+            if (rules.stripHtml.checked) {
+                result = result.replace(/<[^>]*>/g, '');
+                result = result
+                    .replace(/&amp;/g, '&')
+                    .replace(/&lt;/g, '<')
+                    .replace(/&gt;/g, '>')
+                    .replace(/&quot;/g, '"')
+                    .replace(/&#39;/g, "'")
+                    .replace(/&nbsp;/g, ' ');
+            }
+
+            // 2. Fix line endings
+            if (rules.fixLineEndings.checked) {
+                result = result.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+            }
+
+            // 3. Normalize non-standard spaces
+            if (rules.normalizeSpaces.checked) {
+                result = result.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ');
+            }
+
+            // 4. Strip invisible Unicode
+            if (rules.stripInvisible.checked) {
+                result = result.replace(/[\u200B-\u200F\u2028\u2029\u2060-\u2064\u180E\uFEFF\u00AD]/g, '');
+            }
+
+            // 5. Straighten smart quotes
+            if (rules.fixQuotes.checked) {
+                result = result
+                    .replace(/[\u201C\u201D\u201E\u201F\u2033\u2036]/g, '"')
+                    .replace(/[\u2018\u2019\u201A\u201B\u2032\u2035\u00B4]/g, "'");
+            }
+
+            // 6. Standardize dashes
+            if (rules.fixDashes.checked) {
+                result = result
+                    .replace(/[\u2012\u2013]/g, '-')
+                    .replace(/[\u2014\u2015]/g, '\u2014');
+            }
+
+            // 7. Tabs to spaces
+            if (rules.removeTabs.checked) {
+                result = result.replace(/\t/g, '    ');
+            }
+
+            // 8. Collapse whitespace
+            if (rules.collapseWhitespace.checked) {
+                result = result
+                    .split('\n')
+                    .map(line => line.trimEnd())
+                    .join('\n')
+                    .replace(/\n{3,}/g, '\n\n');
+            }
+
+            // 9. Trim start/end
+            if (rules.trimAll.checked) {
+                result = result.trim();
+            }
+
+            return result;
+        }
+
+        // ---- DIFF COUNTER ----
+
+        function countChanges(original, cleaned) {
+            if (!original) return 0;
+            let changes = 0;
+            const maxLen = Math.max(original.length, cleaned.length);
+            for (let i = 0; i < maxLen; i++) {
+                if (original[i] !== cleaned[i]) changes++;
+            }
+            changes += Math.abs(original.length - cleaned.length);
+            return changes;
+        }
+
+        // ---- MAIN UPDATE LOOP ----
+
+        function update() {
+            const raw = inputEl.value;
+            const clean = sanitize(raw);
+
+            outputEl.value = clean;
+            charCountEl.textContent = clean ? `${clean.length.toLocaleString()} chars` : '0 chars';
+
+            if (raw && clean !== raw) {
+                const changes = countChanges(raw, clean);
+                diffBadgeEl.textContent = `${changes} change${changes !== 1 ? 's' : ''}`;
+                diffBadgeEl.classList.remove('hidden');
+            } else {
+                diffBadgeEl.classList.add('hidden');
+            }
+        }
+
+        // ---- EVENT BINDINGS ----
+
+        inputEl.addEventListener('input', update);
+
+        Object.values(rules).forEach(checkbox => {
+            checkbox.addEventListener('change', update);
+        });
+
+        copyBtn.addEventListener('click', () => {
+            if (!outputEl.value) return;
+            navigator.clipboard.writeText(outputEl.value).then(() => {
+                copyBtn.textContent = 'COPIED';
+                copyBtn.classList.add('!bg-emerald-500', '!text-zinc-950', '!border-emerald-500');
+                setTimeout(() => {
+                    copyBtn.textContent = 'COPY';
+                    copyBtn.classList.remove('!bg-emerald-500', '!text-zinc-950', '!border-emerald-500');
+                }, 1400);
+            });
+        });
+
+        clearBtn.addEventListener('click', () => {
+            inputEl.value = '';
+            update();
+            inputEl.focus();
+        });
+
+        resetBtn.addEventListener('click', () => {
+            Object.entries(defaults).forEach(([key, value]) => {
+                rules[key].checked = value;
+            });
+            update();
+        });
+
+        inputEl.addEventListener('paste', () => {
+            setTimeout(update, 0);
+        });
+
+        // Cmd/Ctrl+Shift+C to copy output
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'C') {
+                e.preventDefault();
+                copyBtn.click();
+            }
+        });
+
+    })();
+    </script>
+</body>
+</html>
